@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AAOBDII</string>
+    <string name="app_title">Android Auto OBD-II reader</string>
+    <string name="status_line">%1$s — %2$s</string>
+    <string name="adapter_line">Adapter: %1$s</string>
+    <string name="vehicle_line">Vehicle: %1$s</string>
+    <string name="none">none</string>
+
+    <string name="select_adapter">Select adapter</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="adapter_info">Adapter info</string>
+    <string name="vehicle_info">Vehicle info</string>
+    <string name="supported_pids">Supported PIDs</string>
+    <string name="read_data">Read data</string>
+    <string name="start_live">Start live</string>
+    <string name="stop_live">Stop live</string>
+    <string name="live_pids">Live PIDs</string>
+    <string name="trouble_codes">Trouble codes</string>
+    <string name="log">Log</string>
+    <string name="export">Export CSV</string>
+    <string name="send">Send</string>
+    <string name="request_hint">Request, e.g. 010C or ATRV</string>
+    <string name="interval">Interval (ms)</string>
+    <string name="filter_hint">Filter results, e.g. temp, rpm, P03</string>
+
+    <string name="no_results">No results yet.</string>
+    <string name="no_match">No rows match the filter.</string>
+    <string name="pair_new_adapter">Pair a new adapter…</string>
+    <string name="bluetooth_settings">Bluetooth settings</string>
+    <string name="no_paired_devices">No paired Bluetooth devices. Pair the OBD-II adapter in the Bluetooth settings first (the PIN is usually 1234 or 0000).</string>
+    <string name="nothing_to_export">Nothing to export yet. Read data or start live data first.</string>
+    <string name="export_done">Exported %1$d rows.</string>
+
+    <string name="error">Error</string>
+    <string name="error_no_bluetooth">This device has no Bluetooth.</string>
+    <string name="error_bluetooth_off">Bluetooth is off. Turn it on to connect to the OBD-II adapter.</string>
+    <string name="error_permission">The Bluetooth permission was denied. The app needs it to list and connect to the OBD-II adapter.</string>
+    <string name="error_export">Export failed: %1$s</string>
+    <string name="error_open">No app on this device can open that screen.</string>
+    <string name="app_settings">App settings</string>
+
+    <string-array name="states">
+        <item>Disconnected</item>
+        <item>Connecting</item>
+        <item>Initializing</item>
+        <item>Detecting vehicle</item>
+        <item>No vehicle</item>
+        <item>Ready</item>
+    </string-array>
+
+    <string-array name="protocols">
+        <item>Protocol: automatic</item>
+        <item>1: SAE J1850 PWM</item>
+        <item>2: SAE J1850 VPW</item>
+        <item>3: ISO 9141-2</item>
+        <item>4: ISO 14230-4 KWP (5 baud)</item>
+        <item>5: ISO 14230-4 KWP (fast)</item>
+        <item>6: ISO 15765-4 CAN 11 bit 500k</item>
+        <item>7: ISO 15765-4 CAN 29 bit 500k</item>
+        <item>8: ISO 15765-4 CAN 11 bit 250k</item>
+        <item>9: ISO 15765-4 CAN 29 bit 250k</item>
+    </string-array>
+</resources>
