@@ -80,6 +80,8 @@ public final class ObdManager {
     private volatile List<Integer> livePids = new ArrayList<>();
     private volatile int liveFailures;
     private volatile ObdResult result = new ObdResult("Results", null, new ArrayList<Reading>());
+    private volatile ObdResult liveResult;
+    private volatile ObdResult troubleResult;
     private boolean dtcLoaded;
 
     private ObdManager(AssetManager assets) {
@@ -148,6 +150,20 @@ public final class ObdManager {
 
     public ObdResult getResult() {
         return result;
+    }
+
+    /** Last live-data cycle; not replaced by other requests. Null until the first cycle after connecting. */
+    public ObdResult getLiveResult() {
+        return liveResult;
+    }
+
+    /** Last trouble-code read; not replaced by other requests. Null until codes are read. */
+    public ObdResult getTroubleResult() {
+        return troubleResult;
+    }
+
+    public long getLiveInterval() {
+        return liveInterval;
     }
 
     public void connect(final ObdTransport newTransport) {
@@ -277,7 +293,8 @@ public final class ObdManager {
             int count = readCodes(e, "03", 0x43, "Stored", rows);
             count += readCodes(e, "07", 0x47, "Pending", rows);
             count += readCodes(e, "0A", 0x4A, "Permanent", rows);
-            publish("Trouble codes", count == 0 ? "no trouble codes reported" : count + " codes", rows);
+            troubleResult = new ObdResult("Trouble codes", count == 0 ? "no trouble codes reported" : count + " codes", rows);
+            publish(troubleResult.title, troubleResult.note, rows);
         });
     }
 
@@ -484,7 +501,8 @@ public final class ObdManager {
             } else {
                 liveFailures = 0;
                 long took = SystemClock.elapsedRealtime() - start;
-                publish("Live data", "updated " + clock() + ", cycle " + took + " ms", rows);
+                liveResult = new ObdResult("Live data", "updated " + clock() + ", cycle " + took + " ms", rows);
+                publish(liveResult.title, liveResult.note, rows);
             }
             if (live) {
                 long took = SystemClock.elapsedRealtime() - start;
@@ -637,6 +655,8 @@ public final class ObdManager {
         adapterInfo = null;
         protocolName = "";
         supported = Collections.emptySet();
+        liveResult = null;
+        troubleResult = null;
     }
 
     private void update(State newState, String text, boolean isError) {

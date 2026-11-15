@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts shown on the car display (Android Auto). Keep them short: the driver reads them at a glance. -->
+<resources>
+    <string name="car_title">OBD-II diagnostics</string>
+    <string name="car_trouble_codes">Codes</string>
+    <string name="car_refresh">Refresh</string>
+    <string name="car_not_connected">Not connected</string>
+    <string name="car_tap_to_connect">Tap to connect</string>
+    <string name="car_no_vehicle">Vehicle not responding</string>
+    <string name="car_no_vehicle_hint">Turn the ignition on, then tap to retry</string>
+    <string name="car_need_permission">Allow Bluetooth access (opens on the phone, only while parked)</string>
+    <string name="car_permission_denied">Bluetooth access was not allowed</string>
+    <string name="car_no_bluetooth">This phone has no Bluetooth</string>
+    <string name="car_bluetooth_off">Turn Bluetooth on in the phone</string>
+    <string name="car_no_adapter">Choose the OBD adapter once in the phone app</string>
+    <string name="car_live_stopped">Live data paused</string>
+    <string name="car_no_values">The vehicle returned no values</string>
+    <string name="car_codes_failed">Could not read codes</string>
+    <string name="car_mil_status">Check-engine light</string>
+    <string name="car_no_codes">No trouble codes</string>
+    <string name="car_code_stored">stored</string>
+    <string name="car_code_pending">pending</string>
+    <string name="car_code_permanent">permanent</string>
+</resources>
