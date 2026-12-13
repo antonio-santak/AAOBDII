@@ -4,36 +4,43 @@ import android.Manifest;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
 import androidx.car.app.versioning.CarAppApiLevels;
 import androidx.car.app.CarContext;
 import androidx.car.app.CarToast;
 import androidx.car.app.Screen;
+import androidx.car.app.annotations.ExperimentalCarApi;
 import androidx.car.app.constraints.ConstraintManager;
 import androidx.car.app.model.Action;
-import androidx.car.app.model.ActionStrip;
+import androidx.car.app.model.GridItem;
+import androidx.car.app.model.GridTemplate;
 import androidx.car.app.model.ItemList;
-import androidx.car.app.model.ListTemplate;
+import androidx.car.app.model.OnClickListener;
 import androidx.car.app.model.ParkedOnlyOnClickListener;
-import androidx.car.app.model.Row;
 import androidx.car.app.model.Template;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
+import hr.fer.aaobdii.LiveScreens;
 import hr.fer.aaobdii.ObdManager;
 import hr.fer.aaobdii.ObdPreferences;
 import hr.fer.aaobdii.R;
 import hr.fer.aaobdii.obd.ObdResult;
 import hr.fer.aaobdii.obd.Reading;
+import hr.fer.aaobdii.ui.Metric;
+import hr.fer.aaobdii.ui.Metrics;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Main car screen: live OBD values while connected, connection status otherwise.
- * Always a ListTemplate with the same title, so status changes and value updates are
+ * Always a GridTemplate with the same title, so status changes and value updates are
  * template refreshes for the host rather than new screens (Android Auto limits those).
  */
 public final class DashboardScreen extends Screen implements ObdManager.Listener {
-    private static final int FALLBACK_ROW_LIMIT = 6;
+    private static final int FALLBACK_ITEM_LIMIT = 6;
 
     private final ObdManager obd;
     private final CarRefresh refresh = new CarRefresh(this);
@@ -55,6 +62,7 @@ public final class DashboardScreen extends Screen implements ObdManager.Listener
                 // Also runs when coming back from the trouble-code screen, which stopped live data.
                 liveRequested = false;
                 obd.addListener(DashboardScreen.this);
+                LiveScreens.shown(DashboardScreen.this);
                 startLiveIfReady();
                 invalidate();
             }
@@ -62,6 +70,7 @@ public final class DashboardScreen extends Screen implements ObdManager.Listener
             @Override
             public void onStop(@NonNull LifecycleOwner owner) {
                 obd.removeListener(DashboardScreen.this);
+                LiveScreens.hidden(getCarContext(), DashboardScreen.this);
                 refresh.cancel();
             }
         });
@@ -88,12 +97,14 @@ public final class DashboardScreen extends Screen implements ObdManager.Listener
 
     @NonNull
     @Override
-    @SuppressWarnings("deprecation") // setTitle/setHeaderAction/setActionStrip work on every Car API level.
+    @OptIn(markerClass = ExperimentalCarApi.class)
+    @SuppressWarnings("deprecation") // setTitle/setHeaderAction work on every Car API level.
     public Template onGetTemplate() {
         CarContext context = getCarContext();
-        ListTemplate.Builder template = new ListTemplate.Builder()
+        GridTemplate.Builder template = new GridTemplate.Builder()
                 .setTitle(context.getString(R.string.car_title))
-                .setHeaderAction(Action.APP_ICON);
+                .setHeaderAction(Action.APP_ICON)
+                .setItemSize(GridTemplate.ITEM_SIZE_LARGE);
 
         ObdManager.State state = obd.getState();
         switch (state) {
@@ -106,16 +117,7 @@ public final class DashboardScreen extends Screen implements ObdManager.Listener
                 if (obd.isLive() && live == null) {
                     return template.setLoading(true).build();
                 }
-                // Not polling anymore: don't show the last values as if they were current.
-                ItemList rows = obd.isLive() ? liveList(live) : pausedList();
-                template.setActionStrip(new ActionStrip.Builder()
-                        .addAction(new Action.Builder()
-                                .setTitle(context.getString(R.string.car_trouble_codes))
-                                .setOnClickListener(() ->
-                                        getScreenManager().push(new TroubleCodesScreen(context)))
-                                .build())
-                        .build());
-                return template.setSingleList(rows).build();
+                return template.setSingleList(readyList(live)).build();
             case NO_VEHICLE:
             case DISCONNECTED:
             default:
@@ -123,38 +125,41 @@ public final class DashboardScreen extends Screen implements ObdManager.Listener
         }
     }
 
-    private ItemList liveList(ObdResult live) {
+    private ItemList readyList(ObdResult live) {
+        CarContext context = getCarContext();
+        CardPainter cards = new CardPainter(context, context.isDarkMode());
         ItemList.Builder list = new ItemList.Builder();
-        int limit = rowLimit();
-        int count = 0;
-        for (Reading reading : live.readings) {
-            if (count++ >= limit) {
-                break;
+        if (obd.isLive()) {
+            List<Metric> metrics = Metrics.available(Metrics.of(ObdPreferences.livePids(context)),
+                    obd.getSupportedPids());
+            Map<String, Reading> readings = Metrics.readings(live);
+            int limit = Math.min(metrics.size(), Math.max(1, gridLimit() - 1));
+            for (Metric metric : metrics.subList(0, limit)) {
+                list.addItem(new GridItem.Builder()
+                        .setTitle(metric.pid.name)
+                        .setImage(cards.metric(metric, readings.get(metric.pid.name)), GridItem.IMAGE_TYPE_LARGE)
+                        .build());
             }
-            list.addItem(new Row.Builder()
-                    .setTitle(reading.name)
-                    .addText(reading.unit.isEmpty() ? reading.value : reading.value + " " + reading.unit)
-                    .build());
+            if (metrics.isEmpty()) {
+                list.addItem(item(cards, R.drawable.glyph_warning, context.getString(R.string.car_no_values),
+                        null, null));
+            }
+        } else {
+            // Not polling anymore: don't show the last values as if they were current.
+            list.addItem(pausedItem(cards));
         }
-        if (count == 0) {
-            list.setNoItemsMessage(getCarContext().getString(R.string.car_no_values));
-        }
+        list.addItem(item(cards, R.drawable.glyph_build, context.getString(R.string.car_trouble_codes), null,
+                () -> getScreenManager().push(new TroubleCodesScreen(context))));
         return list.build();
     }
 
     /** Connected but not polling (stopped on the phone, or no selected PID is supported). */
-    private ItemList pausedList() {
-        CarContext context = getCarContext();
-        return new ItemList.Builder()
-                .addItem(new Row.Builder()
-                        .setTitle(context.getString(R.string.car_live_stopped))
-                        .addText(obd.getMessage())
-                        .setOnClickListener(() -> {
-                            liveRequested = false;
-                            startLiveIfReady();
-                        })
-                        .build())
-                .build();
+    private GridItem pausedItem(CardPainter cards) {
+        return item(cards, R.drawable.glyph_play, getCarContext().getString(R.string.car_live_stopped),
+                obd.getMessage(), () -> {
+                    liveRequested = false;
+                    startLiveIfReady();
+                });
     }
 
     private ItemList statusList(ObdManager.State state) {
@@ -172,17 +177,29 @@ public final class DashboardScreen extends Screen implements ObdManager.Listener
             title = context.getString(R.string.car_not_connected);
             detail = obd.getMessage();
         }
-        Row.Builder row = new Row.Builder()
-                .setTitle(title)
-                .addText(detail)
-                .addText(context.getString(R.string.car_tap_to_connect));
+        OnClickListener listener;
         if (lastOutcome == CarConnector.Outcome.NO_PERMISSION) {
             // The permission dialog opens on the phone, so only allow it while parked.
-            row.setOnClickListener(ParkedOnlyOnClickListener.create(this::requestBluetoothPermission));
+            listener = ParkedOnlyOnClickListener.create(this::requestBluetoothPermission);
         } else {
-            row.setOnClickListener(this::connect);
+            listener = this::connect;
         }
-        return new ItemList.Builder().addItem(row.build()).build();
+        int glyph = state == ObdManager.State.NO_VEHICLE ? R.drawable.glyph_car : R.drawable.glyph_bluetooth;
+        CardPainter cards = new CardPainter(context, context.isDarkMode());
+        return new ItemList.Builder().addItem(item(cards, glyph, title, detail, listener)).build();
+    }
+
+    private GridItem item(CardPainter cards, int glyph, String title, String text, OnClickListener listener) {
+        GridItem.Builder item = new GridItem.Builder()
+                .setTitle(title)
+                .setImage(cards.glyph(glyph), GridItem.IMAGE_TYPE_LARGE);
+        if (text != null && !text.isEmpty()) {
+            item.setText(text);
+        }
+        if (listener != null) {
+            item.setOnClickListener(listener);
+        }
+        return item.build();
     }
 
     private void connect() {
@@ -209,12 +226,12 @@ public final class DashboardScreen extends Screen implements ObdManager.Listener
                 });
     }
 
-    private int rowLimit() {
+    private int gridLimit() {
         if (getCarContext().getCarAppApiLevel() < CarAppApiLevels.LEVEL_2) {
-            return FALLBACK_ROW_LIMIT;
+            return FALLBACK_ITEM_LIMIT;
         }
         return getCarContext().getCarService(ConstraintManager.class)
-                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST);
+                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID);
     }
 
     static int outcomeText(CarConnector.Outcome outcome) {

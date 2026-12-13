@@ -22,7 +22,7 @@ public final class AdapterInfo {
         if (isRecognized()) {
             text.append(identity);
         } else {
-            text.append("ELM327 compatible adapter");
+            text.append("adapter kompatibilan s ELM327");
             if (!identity.isEmpty()) {
                 text.append(" (").append(identity).append(')');
             }

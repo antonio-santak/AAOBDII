@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FF1B2836</color>
+    <color name="accent">#FFFF9800</color>
+    <color name="error">#FFFF7A7A</color>
+    <color name="cold">#FF64B5F6</color>
+    <color name="checkbox">#FF64B5F6</color>
+    <color name="surface">#14FFFFFF</color>
+    <color name="track">#2EFFFFFF</color>
+    <color name="divider">#1FFFFFFF</color>
 </resources>

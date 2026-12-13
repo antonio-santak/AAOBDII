@@ -8,21 +8,25 @@ import androidx.car.app.Session;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
-import hr.fer.aaobdii.ObdManager;
-
-/**
- * One Android Auto session (car screen open). When Android Auto goes away, polling stops;
- * the Bluetooth link is left open so the phone app keeps working if it is in use.
- */
 public final class ObdSession extends Session {
+    private static int active;
 
     public ObdSession() {
         getLifecycle().addObserver(new DefaultLifecycleObserver() {
             @Override
+            public void onCreate(@NonNull LifecycleOwner owner) {
+                active++;
+            }
+
+            @Override
             public void onDestroy(@NonNull LifecycleOwner owner) {
-                ObdManager.get(getCarContext()).stopLive();
+                active--;
             }
         });
+    }
+
+    public static boolean isActive() {
+        return active > 0;
     }
 
     @NonNull

@@ -10,19 +10,19 @@ import java.util.regex.Pattern;
 public final class ElmResponse {
     public enum Status {
         OK("OK"),
-        DATA("data received"),
-        NO_DATA("NO DATA: the vehicle did not answer, the request is probably not supported"),
-        UNKNOWN_COMMAND("?: the adapter did not understand the request"),
-        UNABLE_TO_CONNECT("UNABLE TO CONNECT: no vehicle found, check that the ignition is on"),
-        BUS_INIT_ERROR("BUS INIT ERROR: the vehicle bus did not start, check the ignition or choose another protocol"),
-        BUS_BUSY("BUS BUSY: too much traffic on the vehicle bus"),
-        BUS_ERROR("BUS ERROR: bus fault, check the connector or choose another protocol"),
-        CAN_ERROR("CAN ERROR: wrong CAN speed or bus fault, choose another protocol"),
-        DATA_ERROR("DATA ERROR: the answer from the vehicle was corrupted"),
-        BUFFER_FULL("BUFFER FULL: the adapter could not keep up"),
-        STOPPED("STOPPED: the request was interrupted"),
-        ERROR("ERROR: the adapter reported an internal error"),
-        TIMEOUT("TIMEOUT: the adapter did not answer in time");
+        DATA("podaci primljeni"),
+        NO_DATA("NO DATA: vozilo nije odgovorilo, zahtjev vjerojatno nije podržan"),
+        UNKNOWN_COMMAND("?: adapter nije razumio zahtjev"),
+        UNABLE_TO_CONNECT("UNABLE TO CONNECT: vozilo nije pronađeno, provjerite je li kontakt uključen"),
+        BUS_INIT_ERROR("BUS INIT ERROR: sabirnica vozila se nije pokrenula, provjerite kontakt ili odaberite drugi protokol"),
+        BUS_BUSY("BUS BUSY: sabirnica vozila je preopterećena"),
+        BUS_ERROR("BUS ERROR: kvar sabirnice, provjerite priključak ili odaberite drugi protokol"),
+        CAN_ERROR("CAN ERROR: pogrešna brzina CAN-a ili kvar sabirnice, odaberite drugi protokol"),
+        DATA_ERROR("DATA ERROR: odgovor vozila je oštećen"),
+        BUFFER_FULL("BUFFER FULL: adapter ne stiže obraditi podatke"),
+        STOPPED("STOPPED: zahtjev je prekinut"),
+        ERROR("ERROR: adapter je prijavio internu grešku"),
+        TIMEOUT("TIMEOUT: adapter nije odgovorio na vrijeme");
 
         public final String text;
 
@@ -175,7 +175,7 @@ public final class ElmResponse {
         if (negative != null) {
             return negative;
         }
-        return status == Status.DATA ? "unexpected answer \"" + text() + "\"" : status.text;
+        return status == Status.DATA ? "neočekivan odgovor \"" + text() + "\"" : status.text;
     }
 
     static int[] bytes(String hex) {
@@ -286,23 +286,23 @@ public final class ElmResponse {
     private static String describeNegative(int code) {
         switch (code) {
             case 0x10:
-                return "negative response: general reject";
+                return "negativan odgovor: općenito odbijanje";
             case 0x11:
-                return "negative response: service not supported";
+                return "negativan odgovor: usluga nije podržana";
             case 0x12:
-                return "negative response: sub-function not supported";
+                return "negativan odgovor: podfunkcija nije podržana";
             case 0x13:
-                return "negative response: wrong message length or format";
+                return "negativan odgovor: pogrešna duljina ili format poruke";
             case 0x21:
-                return "negative response: busy, repeat the request";
+                return "negativan odgovor: zauzeto, ponovite zahtjev";
             case 0x22:
-                return "negative response: conditions not correct";
+                return "negativan odgovor: uvjeti nisu ispunjeni";
             case 0x31:
-                return "negative response: request out of range";
+                return "negativan odgovor: zahtjev je izvan raspona";
             case 0x78:
-                return "negative response: answer pending";
+                return "negativan odgovor: odgovor je na čekanju";
             default:
-                return String.format(Locale.US, "negative response: code 0x%02X", code);
+                return String.format(Locale.US, "negativan odgovor: kod 0x%02X", code);
         }
     }
 }

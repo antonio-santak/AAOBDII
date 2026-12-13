@@ -1,62 +1,115 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AAOBDII</string>
-    <string name="app_title">Android Auto OBD-II reader</string>
     <string name="status_line">%1$s — %2$s</string>
     <string name="adapter_line">Adapter: %1$s</string>
-    <string name="vehicle_line">Vehicle: %1$s</string>
-    <string name="none">none</string>
+    <string name="vehicle_line">Vozilo: %1$s</string>
+    <string name="none">nema</string>
 
-    <string name="select_adapter">Select adapter</string>
-    <string name="connect">Connect</string>
-    <string name="disconnect">Disconnect</string>
-    <string name="adapter_info">Adapter info</string>
-    <string name="vehicle_info">Vehicle info</string>
-    <string name="supported_pids">Supported PIDs</string>
-    <string name="read_data">Read data</string>
-    <string name="start_live">Start live</string>
-    <string name="stop_live">Stop live</string>
-    <string name="live_pids">Live PIDs</string>
-    <string name="trouble_codes">Trouble codes</string>
-    <string name="log">Log</string>
-    <string name="export">Export CSV</string>
-    <string name="send">Send</string>
-    <string name="request_hint">Request, e.g. 010C or ATRV</string>
-    <string name="interval">Interval (ms)</string>
-    <string name="filter_hint">Filter results, e.g. temp, rpm, P03</string>
+    <string name="select_adapter">Odaberi adapter</string>
+    <string name="connect">Spoji</string>
+    <string name="disconnect">Prekini vezu</string>
+    <string name="adapter_info">Podaci o adapteru</string>
+    <string name="vehicle_info">Podaci o vozilu</string>
+    <string name="supported_pids">Podržani PID-ovi</string>
+    <string name="read_data">Očitaj podatke</string>
+    <string name="start_live">Pokreni uživo</string>
+    <string name="stop_live">Zaustavi uživo</string>
+    <string name="trouble_codes">Kodovi grešaka</string>
+    <string name="log">Zapis komunikacije</string>
+    <string name="export">Izvezi CSV</string>
+    <string name="send">Pošalji</string>
+    <string name="request_hint">Zahtjev, npr. 010C ili ATRV</string>
+    <string name="filter_hint">Filtriraj rezultate, npr. temperatura, brzina, P03</string>
 
-    <string name="no_results">No results yet.</string>
-    <string name="no_match">No rows match the filter.</string>
-    <string name="pair_new_adapter">Pair a new adapter…</string>
-    <string name="bluetooth_settings">Bluetooth settings</string>
-    <string name="no_paired_devices">No paired Bluetooth devices. Pair the OBD-II adapter in the Bluetooth settings first (the PIN is usually 1234 or 0000).</string>
-    <string name="nothing_to_export">Nothing to export yet. Read data or start live data first.</string>
-    <string name="export_done">Exported %1$d rows.</string>
+    <string name="no_results">Još nema rezultata.</string>
+    <string name="no_match">Nijedan redak ne odgovara filtru.</string>
+    <string name="pair_new_adapter">Upari novi adapter…</string>
+    <string name="bluetooth_settings">Postavke Bluetootha</string>
+    <string name="no_paired_devices">Nema uparenih Bluetooth uređaja. Najprije uparite OBD-II adapter u postavkama Bluetootha (PIN je obično 1234 ili 0000).</string>
+    <string name="nothing_to_export">Još nema ništa za izvoz. Najprije očitajte podatke ili pokrenite praćenje uživo.</string>
+    <string name="export_done">Izvezeno redaka: %1$d.</string>
 
-    <string name="error">Error</string>
-    <string name="error_no_bluetooth">This device has no Bluetooth.</string>
-    <string name="error_bluetooth_off">Bluetooth is off. Turn it on to connect to the OBD-II adapter.</string>
-    <string name="error_permission">The Bluetooth permission was denied. The app needs it to list and connect to the OBD-II adapter.</string>
-    <string name="error_export">Export failed: %1$s</string>
-    <string name="error_open">No app on this device can open that screen.</string>
-    <string name="app_settings">App settings</string>
+    <string name="ok">U redu</string>
+    <string name="cancel">Odustani</string>
+    <string name="error">Greška</string>
+    <string name="error_no_bluetooth">Ovaj uređaj nema Bluetooth.</string>
+    <string name="error_bluetooth_off">Bluetooth je isključen. Uključite ga za spajanje na OBD-II adapter.</string>
+    <string name="error_permission">Dopuštenje za Bluetooth je odbijeno. Aplikaciji je potrebno za prikaz i spajanje na OBD-II adapter.</string>
+    <string name="error_export">Izvoz nije uspio: %1$s</string>
+    <string name="error_open">Nijedna aplikacija na ovom uređaju ne može otvoriti taj zaslon.</string>
+    <string name="app_settings">Postavke aplikacije</string>
+
+    <string name="displayed_data">Prikazani podaci</string>
+    <string name="settings">Postavke</string>
+    <string name="tools">Dijagnostički alati</string>
+
+    <string name="state_live">Uživo</string>
+    <string name="state_paused">Pauzirano</string>
+    <string name="retry">Pokušaj ponovno</string>
+    <string name="pause">Pauziraj</string>
+    <string name="resume">Nastavi</string>
+    <string name="change">Promijeni</string>
+    <string name="dashboard_no_adapter">Za početak odaberite upareni OBD-II adapter.</string>
+    <string name="dashboard_missing">Ovo vozilo ne šalje: %1$s.</string>
+    <string name="dashboard_none_supported">Ovo vozilo ne šalje nijednu odabranu vrijednost.</string>
+
+    <string name="choose_title">Odaberite podatke</string>
+    <string name="choose_intro">Odaberite vrijednosti koje želite vidjeti na mobitelu i u Android Autu. Brzina vozila i broj okretaja motora prikazuju se kao kazaljke. Što je manje vrijednosti, to se brže osvježavaju. Odabir možete kasnije promijeniti u Postavkama.</string>
+    <string name="choose_search_hint">Pretraži, npr. temperatura ili gorivo</string>
+    <string name="choose_count">Odabrano: %1$d od %2$d</string>
+    <string name="choose_none">Odaberite barem jednu vrijednost</string>
+    <string name="choose_too_many">Odabrano: %1$d, najviše je %2$d</string>
+    <string name="choose_limit">Možete prikazati najviše %1$d vrijednosti. Uklonite jednu da biste dodali drugu.</string>
+    <string name="choose_no_match">Ništa ne odgovara pojmu \"%1$s\".</string>
+    <string name="choose_continue">Nastavi</string>
+    <string name="choose_save">Spremi</string>
+    <string name="choose_recommended">Preporučeno</string>
+    <string name="choose_clear">Poništi sve</string>
+    <string name="choose_unsaved">Promjene nisu spremljene</string>
+    <string name="choose_discard">Odbaci</string>
+    <string name="choice_dial">%1$s, prikaz kazaljkom</string>
+    <string name="choice_bar">%1$s, prikaz trakom</string>
+    <string name="choice_unsupported">Ovo vozilo ne šalje ovu vrijednost</string>
+
+    <string name="settings_display">Prikaz</string>
+    <string name="settings_connection">Veza</string>
+    <string name="settings_advanced">Napredno</string>
+    <string name="data_summary">Odabrano %1$d: %2$s</string>
+    <string name="update_interval">Interval osvježavanja</string>
+    <string name="interval_summary">Očitavanje svakih %1$s</string>
+    <string name="adapter">OBD adapter</string>
+    <string name="adapter_summary">%1$s (%2$s)</string>
+    <string name="adapter_not_selected">Nije odabran</string>
+    <string name="protocol">Protokol</string>
+    <string name="tools_summary">Podaci o adapteru i vozilu, kodovi grešaka, ručni zahtjevi, zapis komunikacije, izvoz u CSV</string>
+    <string name="unit_seconds">%1$d s</string>
+    <string name="unit_milliseconds">%1$d ms</string>
+
+    <string name="group_driving">Vožnja</string>
+    <string name="group_engine">Motor</string>
+    <string name="group_temperatures">Temperature</string>
+    <string name="group_fuel">Gorivo</string>
+    <string name="group_air">Zrak i ispuh</string>
+    <string name="group_electrical">Električni sustav</string>
+    <string name="group_counters">Udaljenost i brojači</string>
 
     <string-array name="states">
-        <item>Disconnected</item>
-        <item>Connecting</item>
-        <item>Initializing</item>
-        <item>Detecting vehicle</item>
-        <item>No vehicle</item>
-        <item>Ready</item>
+        <item>Nije spojeno</item>
+        <item>Spajanje</item>
+        <item>Inicijalizacija</item>
+        <item>Traženje vozila</item>
+        <item>Vozilo ne odgovara</item>
+        <item>Spremno</item>
     </string-array>
 
     <string-array name="protocols">
-        <item>Protocol: automatic</item>
+        <item>Automatski</item>
         <item>1: SAE J1850 PWM</item>
         <item>2: SAE J1850 VPW</item>
         <item>3: ISO 9141-2</item>
-        <item>4: ISO 14230-4 KWP (5 baud)</item>
-        <item>5: ISO 14230-4 KWP (fast)</item>
+        <item>4: ISO 14230-4 KWP (5 bauda)</item>
+        <item>5: ISO 14230-4 KWP (brzi)</item>
         <item>6: ISO 15765-4 CAN 11 bit 500k</item>
         <item>7: ISO 15765-4 CAN 29 bit 500k</item>
         <item>8: ISO 15765-4 CAN 11 bit 250k</item>

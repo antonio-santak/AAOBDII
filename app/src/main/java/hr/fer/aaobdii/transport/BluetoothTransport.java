@@ -55,10 +55,10 @@ public final class BluetoothTransport implements ObdTransport {
                 last = e;
                 closeQuietly(socket);
             } catch (SecurityException e) {
-                throw new IOException("Bluetooth permission is missing");
+                throw new IOException("nedostaje dopuštenje za Bluetooth");
             }
         }
-        throw closed ? new IOException("connection cancelled") : last;
+        throw closed ? new IOException("spajanje je otkazano") : last;
     }
 
     @Override
@@ -88,7 +88,7 @@ public final class BluetoothTransport implements ObdTransport {
             Method method = device.getClass().getMethod("createRfcommSocket", int.class);
             return (BluetoothSocket) method.invoke(device, 1);
         } catch (Exception e) {
-            throw new IOException("RFCOMM channel 1 is not available");
+            throw new IOException("RFCOMM kanal 1 nije dostupan");
         }
     }
 
@@ -121,13 +121,13 @@ public final class BluetoothTransport implements ObdTransport {
     private BluetoothSocket connectedSocket() throws IOException {
         BluetoothSocket current = socket;
         if (current == null || closed) {
-            throw new IOException("not connected");
+            throw new IOException("nije spojeno");
         }
         return current;
     }
 
     private static IOException timeout(long timeoutMs) {
-        return new IOException("no answer within " + Math.max(1, timeoutMs / 1000) + " s");
+        return new IOException("nema odgovora unutar " + Math.max(1, timeoutMs / 1000) + " s");
     }
 
     private static void closeQuietly(Closeable closeable) {

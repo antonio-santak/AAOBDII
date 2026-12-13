@@ -35,7 +35,7 @@ public final class Elm327 {
         out.flush();
         String raw = readUntilPrompt(timeoutMs);
         if (raw == null) {
-            log.add("< no answer within " + timeoutMs + " ms");
+            log.add("< nema odgovora unutar " + timeoutMs + " ms");
             out.write(' ');
             out.flush();
             readUntilPrompt(RESYNC_TIMEOUT_MS);
@@ -55,7 +55,7 @@ public final class Elm327 {
         }
         boolean answers = request("ATE0", AT_TIMEOUT_MS).isOk();
         if (!answers && !isElm(identity)) {
-            throw new IOException("the device does not answer like an ELM327 OBD-II adapter");
+            throw new IOException("uređaj ne odgovara kao ELM327 OBD-II adapter");
         }
         request("ATL0", AT_TIMEOUT_MS);
         request("ATS0", AT_TIMEOUT_MS);
@@ -93,7 +93,7 @@ public final class Elm327 {
         int available = in.available();
         while (available > 0) {
             if (in.read(buffer, 0, Math.min(buffer.length, available)) < 0) {
-                throw new IOException("the adapter closed the connection");
+                throw new IOException("adapter je zatvorio vezu");
             }
             available = in.available();
         }
@@ -108,7 +108,7 @@ public final class Elm327 {
             if (available > 0) {
                 int count = in.read(buffer, 0, Math.min(buffer.length, available));
                 if (count < 0) {
-                    throw new IOException("the adapter closed the connection");
+                    throw new IOException("adapter je zatvorio vezu");
                 }
                 for (int i = 0; i < count; i++) {
                     char c = (char) (buffer[i] & 0xFF);
@@ -125,7 +125,7 @@ public final class Elm327 {
                 pause();
             }
         }
-        throw new IOException("connection closed");
+        throw new IOException("veza je zatvorena");
     }
 
     private static void pause() throws IOException {
@@ -133,7 +133,7 @@ public final class Elm327 {
             Thread.sleep(POLL_MS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("interrupted");
+            throw new IOException("prekinuto");
         }
     }
 }

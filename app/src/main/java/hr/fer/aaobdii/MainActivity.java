@@ -1,132 +1,117 @@
 package hr.fer.aaobdii;
 
-import android.Manifest;
-import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Insets;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.text.Editable;
-import android.text.TextWatcher;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
-import android.view.WindowInsets;
+import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.AdapterView;
 import android.widget.Button;
-import android.widget.EditText;
-import android.widget.Spinner;
+import android.widget.LinearLayout;
+import android.widget.Space;
 import android.widget.TextView;
-import android.widget.Toast;
 
-import hr.fer.aaobdii.obd.AdapterInfo;
+import hr.fer.aaobdii.car.ObdSession;
 import hr.fer.aaobdii.obd.ObdResult;
-import hr.fer.aaobdii.obd.Pid;
-import hr.fer.aaobdii.obd.Pids;
 import hr.fer.aaobdii.obd.Reading;
-import hr.fer.aaobdii.transport.BluetoothHelper;
-import hr.fer.aaobdii.transport.BluetoothTransport;
+import hr.fer.aaobdii.ui.BarView;
+import hr.fer.aaobdii.ui.DialView;
+import hr.fer.aaobdii.ui.Metric;
+import hr.fer.aaobdii.ui.Metrics;
+import hr.fer.aaobdii.ui.Views;
 
-import java.io.IOException;
-import java.io.OutputStream;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public class MainActivity extends Activity implements ObdManager.Listener {
-    private static final int REQUEST_PERMISSION = 1;
-    private static final int REQUEST_ENABLE_BLUETOOTH = 2;
-    private static final int REQUEST_EXPORT = 3;
-    private static final int ACTION_CONNECT = 1;
-    private static final int ACTION_PICK = 2;
-    private static final int MAX_SHARE_CHARS = 200000;
-    private static final int ERROR_COLOR = 0xFFFF7A7A;
-    private static final String PREFERENCES = "aaobdii";
-    private static final String KEY_ADDRESS = "device_address";
-    private static final String KEY_PROTOCOL = "protocol";
-    private static final String KEY_INTERVAL = "interval_ms";
-    private static final String KEY_LIVE_PIDS = "live_pids";
+    private static final int TILE_WIDTH_DP = 170;
+    private static final int MIN_COLUMNS = 2;
+    private static final int MAX_COLUMNS = 4;
 
+    private final List<DialView> dials = new ArrayList<>();
+    private final List<Tile> tiles = new ArrayList<>();
     private ObdManager obd;
-    private SharedPreferences preferences;
-    private TextView statusView;
-    private TextView adapterView;
-    private TextView vehicleView;
-    private TextView resultTitleView;
-    private TextView resultView;
-    private Button connectButton;
-    private Button liveButton;
-    private EditText requestInput;
-    private EditText intervalInput;
-    private EditText filterInput;
+    private ConnectionFlow flow;
+    private TextView stateView;
+    private TextView detailView;
+    private Button actionButton;
+    private LinearLayout content;
     private ColorStateList normalColor;
-    private int[] vehicleButtons;
-    private int pendingAction;
+    private int errorColor;
+    private String layout;
+    private ObdManager.State shownState;
+    private boolean liveRequested;
+    private boolean paused;
+
+    private static final class Tile {
+        final Metric metric;
+        final TextView value;
+        final BarView bar;
+        final ColorStateList normal;
+        final int secondary;
+        final int alert;
+
+        Tile(Metric metric, View view) {
+            this.metric = metric;
+            value = view.findViewById(R.id.value);
+            bar = view.findViewById(R.id.bar);
+            normal = value.getTextColors();
+            secondary = Views.color(view.getContext(), android.R.attr.textColorSecondary);
+            alert = view.getContext().getColor(R.color.error);
+            ((TextView) view.findViewById(R.id.name)).setText(metric.pid.name);
+            ((TextView) view.findViewById(R.id.unit)).setText(metric.pid.unit);
+            value.setText(Metrics.NO_VALUE);
+            bar.setVisibility(metric.hasScale() ? View.VISIBLE : View.GONE);
+        }
+
+        void show(Reading reading, boolean stale) {
+            double number = Metrics.number(reading);
+            Metric.Level level = metric.level(number);
+            value.setText(reading == null ? Metrics.NO_VALUE : reading.value);
+            if (stale) {
+                value.setTextColor(secondary);
+            } else if (level == Metric.Level.ALERT) {
+                value.setTextColor(alert);
+            } else {
+                value.setTextColor(normal);
+            }
+            if (metric.hasScale()) {
+                bar.setValue(Double.isNaN(number) ? -1 : metric.fraction(number), level, stale);
+            }
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
         obd = ObdManager.get(this);
-        preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE);
-        statusView = findViewById(R.id.status);
-        adapterView = findViewById(R.id.adapter);
-        vehicleView = findViewById(R.id.vehicle);
-        resultTitleView = findViewById(R.id.result_title);
-        resultView = findViewById(R.id.result);
-        connectButton = findViewById(R.id.connect);
-        liveButton = findViewById(R.id.live);
-        requestInput = findViewById(R.id.request);
-        intervalInput = findViewById(R.id.interval);
-        filterInput = findViewById(R.id.filter);
-        normalColor = statusView.getTextColors();
-        vehicleButtons = new int[] {
-                R.id.adapter_info, R.id.vehicle_info, R.id.supported_pids, R.id.read_data,
-                R.id.live, R.id.trouble_codes, R.id.send
-        };
-        applyWindowInsets();
-        onClick(R.id.select_adapter, view -> withBluetooth(ACTION_PICK));
-        onClick(R.id.connect, view -> toggleConnection());
-        onClick(R.id.adapter_info, view -> obd.requestAdapterInfo());
-        onClick(R.id.vehicle_info, view -> obd.requestVehicleInfo());
-        onClick(R.id.supported_pids, view -> obd.requestSupportedPids());
-        onClick(R.id.read_data, view -> obd.requestAllData());
-        onClick(R.id.live, view -> toggleLive());
-        onClick(R.id.live_pids, view -> chooseLivePids());
-        onClick(R.id.trouble_codes, view -> obd.requestTroubleCodes());
-        onClick(R.id.log, view -> obd.showLog());
-        onClick(R.id.export, view -> export());
-        onClick(R.id.send, view -> obd.requestRaw(requestInput.getText().toString()));
-        filterInput.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence text, int start, int before, int count) {
-            }
-
-            @Override
-            public void afterTextChanged(Editable text) {
-                renderResult();
-            }
-        });
-        intervalInput.setText(String.valueOf(preferences.getLong(KEY_INTERVAL, ObdManager.DEFAULT_INTERVAL_MS)));
-        setupProtocolSpinner();
+        if (!ObdPreferences.isSetupDone(this)) {
+            startActivity(new Intent(this, ChooseDataActivity.class).putExtra(ChooseDataActivity.EXTRA_FIRST_RUN, true));
+            finish();
+            return;
+        }
+        setContentView(R.layout.activity_main);
+        setActionBar(findViewById(R.id.toolbar));
+        flow = new ConnectionFlow(this);
+        stateView = findViewById(R.id.state);
+        detailView = findViewById(R.id.detail);
+        actionButton = findViewById(R.id.action);
+        content = findViewById(R.id.content);
+        normalColor = detailView.getTextColors();
+        errorColor = getColor(R.color.error);
+        Views.applyWindowInsets(findViewById(R.id.root));
+        actionButton.setOnClickListener(view -> onAction());
+        obd.setProtocol(ObdPreferences.protocol(this));
         if (savedInstanceState == null && obd.getState() == ObdManager.State.DISCONNECTED) {
-            withBluetooth(ACTION_CONNECT);
+            flow.connect();
         }
     }
 
@@ -134,380 +119,265 @@ public class MainActivity extends Activity implements ObdManager.Listener {
     protected void onStart() {
         super.onStart();
         obd.addListener(this);
+        LiveScreens.shown(this);
+        liveRequested = false;
         onObdUpdate();
     }
 
     @Override
     protected void onStop() {
         obd.removeListener(this);
+        LiveScreens.hidden(this, this);
         super.onStop();
     }
 
     @Override
     protected void onDestroy() {
-        if (isFinishing()) {
+        if (isFinishing() && flow != null && !ObdSession.isActive()) {
             obd.disconnect();
         }
         super.onDestroy();
     }
 
     @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.main, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        menu.findItem(R.id.menu_disconnect).setVisible(obd.getState() != ObdManager.State.DISCONNECTED);
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        int id = item.getItemId();
+        if (id == R.id.menu_data) {
+            startActivity(new Intent(this, ChooseDataActivity.class));
+        } else if (id == R.id.menu_tools) {
+            startActivity(new Intent(this, ToolsActivity.class));
+        } else if (id == R.id.menu_settings) {
+            startActivity(new Intent(this, SettingsActivity.class));
+        } else if (id == R.id.menu_disconnect) {
+            obd.disconnect();
+        } else {
+            return super.onOptionsItemSelected(item);
+        }
+        return true;
+    }
+
+    @Override
     public void onObdUpdate() {
         ObdManager.State state = obd.getState();
-        String[] states = getResources().getStringArray(R.array.states);
-        statusView.setText(getString(R.string.status_line, states[state.ordinal()], obd.getMessage()));
-        if (obd.isError()) {
-            statusView.setTextColor(ERROR_COLOR);
-        } else {
-            statusView.setTextColor(normalColor);
+        if (state != ObdManager.State.READY) {
+            liveRequested = false;
         }
-        AdapterInfo info = obd.getAdapterInfo();
-        String device = obd.getDeviceName().isEmpty() ? getString(R.string.none) : obd.getDeviceName();
-        adapterView.setText(getString(R.string.adapter_line, info == null ? device : device + ", " + info.summary()));
-        String protocol = obd.getProtocolName();
-        vehicleView.setText(protocol.isEmpty()
-                ? getString(R.string.vehicle_line, getString(R.string.none))
-                : getString(R.string.vehicle_line, protocol + ", " + obd.getSupportedPids().size() + " supported PIDs"));
-        connectButton.setText(state == ObdManager.State.DISCONNECTED ? R.string.connect : R.string.disconnect);
-        liveButton.setText(obd.isLive() ? R.string.stop_live : R.string.start_live);
-        for (int id : vehicleButtons) {
-            findViewById(id).setEnabled(obd.isConnected());
+        if (state == ObdManager.State.DISCONNECTED) {
+            paused = false;
         }
+        if (state == ObdManager.State.READY && !obd.isLive() && !liveRequested && !paused) {
+            liveRequested = true;
+            startLive();
+        }
+        if (state != shownState) {
+            shownState = state;
+            invalidateOptionsMenu();
+        }
+        renderStatus();
+        renderContent();
         if (obd.isLive()) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
-        renderResult();
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (requestCode != REQUEST_PERMISSION) {
-            return;
-        }
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            withBluetooth(pendingAction);
-        } else {
-            showError(getString(R.string.error_permission), true);
-        }
+        flow.onRequestPermissionsResult(requestCode, grantResults);
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_ENABLE_BLUETOOTH) {
-            if (resultCode == RESULT_OK) {
-                withBluetooth(pendingAction);
+        flow.onActivityResult(requestCode, resultCode);
+    }
+
+    private void onAction() {
+        ObdManager.State state = obd.getState();
+        if (state == ObdManager.State.DISCONNECTED) {
+            if (ObdPreferences.savedAddress(this) == null) {
+                flow.pick();
             } else {
-                showError(getString(R.string.error_bluetooth_off), false);
+                flow.connect();
             }
-        } else if (requestCode == REQUEST_EXPORT && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            writeCsv(data.getData());
-        }
-    }
-
-    private void onClick(int id, View.OnClickListener listener) {
-        findViewById(id).setOnClickListener(listener);
-    }
-
-    private void setupProtocolSpinner() {
-        Spinner spinner = findViewById(R.id.protocol);
-        int saved = Math.max(0, Math.min(spinner.getCount() - 1, preferences.getInt(KEY_PROTOCOL, 0)));
-        spinner.setSelection(saved);
-        obd.setProtocol(saved);
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                preferences.edit().putInt(KEY_PROTOCOL, position).apply();
-                obd.setProtocol(position);
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-            }
-        });
-    }
-
-    private void toggleConnection() {
-        if (obd.getState() == ObdManager.State.DISCONNECTED) {
-            withBluetooth(ACTION_CONNECT);
+        } else if (state == ObdManager.State.READY && obd.isLive()) {
+            paused = true;
+            obd.stopLive();
+        } else if (state == ObdManager.State.READY || state == ObdManager.State.NO_VEHICLE) {
+            paused = false;
+            liveRequested = true;
+            startLive();
         } else {
             obd.disconnect();
         }
     }
 
-    @SuppressLint("MissingPermission")
-    private void withBluetooth(int action) {
-        BluetoothAdapter adapter = BluetoothHelper.adapter(this);
-        if (adapter == null) {
-            showError(getString(R.string.error_no_bluetooth), false);
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            pendingAction = action;
-            requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, REQUEST_PERMISSION);
-            return;
-        }
-        if (!adapter.isEnabled()) {
-            pendingAction = action;
-            requestBluetoothOn();
-            return;
-        }
-        if (action == ACTION_PICK) {
-            pickAdapter(adapter);
-        } else {
-            connectSaved(adapter);
-        }
+    private void startLive() {
+        obd.startLive(ObdPreferences.livePids(this), ObdPreferences.liveInterval(this));
     }
 
-    @SuppressLint("MissingPermission")
-    private void requestBluetoothOn() {
-        try {
-            startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQUEST_ENABLE_BLUETOOTH);
-        } catch (ActivityNotFoundException | SecurityException e) {
-            showError(getString(R.string.error_bluetooth_off), false);
-        }
-    }
-
-    private void connectSaved(BluetoothAdapter adapter) {
-        String address = preferences.getString(KEY_ADDRESS, null);
-        BluetoothDevice device = address == null
-                ? BluetoothHelper.likelyAdapter(adapter)
-                : BluetoothHelper.find(adapter, address);
-        if (device == null) {
-            pickAdapter(adapter);
-        } else {
-            connect(adapter, device);
-        }
-    }
-
-    private void pickAdapter(final BluetoothAdapter adapter) {
-        final List<BluetoothDevice> devices = BluetoothHelper.paired(adapter);
-        if (devices.isEmpty()) {
-            new AlertDialog.Builder(this)
-                    .setTitle(R.string.select_adapter)
-                    .setMessage(R.string.no_paired_devices)
-                    .setPositiveButton(R.string.bluetooth_settings, (dialog, which) -> openBluetoothSettings())
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show();
-            return;
-        }
-        String[] labels = new String[devices.size() + 1];
-        for (int i = 0; i < devices.size(); i++) {
-            BluetoothDevice device = devices.get(i);
-            String name = BluetoothHelper.name(device);
-            labels[i] = name + (BluetoothHelper.looksLikeObd(name) ? "  [OBD]" : "") + "\n" + device.getAddress();
-        }
-        labels[devices.size()] = getString(R.string.pair_new_adapter);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.select_adapter)
-                .setItems(labels, (dialog, which) -> {
-                    if (which == devices.size()) {
-                        openBluetoothSettings();
-                    } else {
-                        connect(adapter, devices.get(which));
-                    }
-                })
-                .show();
-    }
-
-    private void connect(BluetoothAdapter adapter, BluetoothDevice device) {
-        preferences.edit().putString(KEY_ADDRESS, device.getAddress()).apply();
-        BluetoothHelper.stopDiscovery(adapter);
-        obd.connect(new BluetoothTransport(device, BluetoothHelper.name(device)));
-    }
-
-    private void toggleLive() {
-        if (obd.isLive()) {
-            obd.stopLive();
-            return;
-        }
-        long interval = interval();
-        preferences.edit().putLong(KEY_INTERVAL, interval).apply();
-        obd.startLive(livePids(), interval);
-    }
-
-    private long interval() {
-        try {
-            long value = Long.parseLong(intervalInput.getText().toString().trim());
-            return Math.max(ObdManager.MIN_INTERVAL_MS, Math.min(ObdManager.MAX_INTERVAL_MS, value));
-        } catch (NumberFormatException e) {
-            return ObdManager.DEFAULT_INTERVAL_MS;
-        }
-    }
-
-    private List<Integer> livePids() {
-        List<Integer> ids = new ArrayList<>();
-        String saved = preferences.getString(KEY_LIVE_PIDS, null);
-        if (saved == null) {
-            for (int id : Pids.LIVE_DEFAULT) {
-                ids.add(id);
-            }
-            return ids;
-        }
-        for (String part : saved.split(",")) {
-            if (part.matches("[0-9A-F]{2}")) {
-                ids.add(Integer.parseInt(part, 16));
-            }
-        }
-        return ids;
-    }
-
-    private void chooseLivePids() {
-        final List<Pid> options = new ArrayList<>();
-        Set<Integer> supported = obd.getSupportedPids();
-        for (Pid pid : Pids.all()) {
-            if (pid.isNumeric() && (supported.isEmpty() || supported.contains(pid.id))) {
-                options.add(pid);
-            }
-        }
-        List<Integer> selected = livePids();
-        String[] labels = new String[options.size()];
-        final boolean[] checked = new boolean[options.size()];
-        for (int i = 0; i < options.size(); i++) {
-            Pid pid = options.get(i);
-            labels[i] = pid.group + ": " + pid.label();
-            checked[i] = selected.contains(pid.id);
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.live_pids)
-                .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> saveLivePids(options, checked))
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-    }
-
-    private void saveLivePids(List<Pid> options, boolean[] checked) {
-        StringBuilder ids = new StringBuilder();
-        for (int i = 0; i < options.size(); i++) {
-            if (checked[i]) {
-                if (ids.length() > 0) {
-                    ids.append(',');
+    private void renderStatus() {
+        ObdManager.State state = obd.getState();
+        String title = getResources().getStringArray(R.array.states)[state.ordinal()];
+        String detail = Views.sentence(obd.getMessage());
+        int action;
+        switch (state) {
+            case CONNECTING:
+            case INITIALIZING:
+            case DETECTING:
+                action = R.string.cancel;
+                break;
+            case NO_VEHICLE:
+                action = R.string.retry;
+                break;
+            case READY:
+                title = getString(obd.isLive() ? R.string.state_live : R.string.state_paused);
+                ObdResult live = obd.getLiveResult();
+                if (obd.isLive() && live != null && !obd.isError()) {
+                    detail = Views.sentence(live.note);
                 }
-                ids.append(String.format(Locale.US, "%02X", options.get(i).id));
-            }
+                action = obd.isLive() ? R.string.pause : R.string.resume;
+                break;
+            case DISCONNECTED:
+            default:
+                String address = ObdPreferences.savedAddress(this);
+                if (address == null) {
+                    action = R.string.select_adapter;
+                    if (!obd.isError()) {
+                        detail = getString(R.string.dashboard_no_adapter);
+                    }
+                } else {
+                    action = R.string.connect;
+                    if (!obd.isError()) {
+                        String name = ObdPreferences.savedName(this);
+                        detail = getString(R.string.adapter_line, name == null ? address : name);
+                    }
+                }
+                break;
         }
-        preferences.edit().putString(KEY_LIVE_PIDS, ids.toString()).apply();
-        if (obd.isLive()) {
-            obd.startLive(livePids(), interval());
+        stateView.setText(title);
+        detailView.setText(detail);
+        if (obd.isError()) {
+            detailView.setTextColor(errorColor);
+        } else {
+            detailView.setTextColor(normalColor);
+        }
+        actionButton.setText(action);
+    }
+
+    private void renderContent() {
+        List<Integer> ids = ObdPreferences.livePids(this);
+        Set<Integer> supported = obd.getSupportedPids();
+        String key = ids + "/" + supported;
+        if (!key.equals(layout)) {
+            layout = key;
+            build(Metrics.of(ids), supported);
+        }
+        Map<String, Reading> readings = Metrics.readings(obd.getLiveResult());
+        boolean stale = !obd.isLive();
+        for (DialView dial : dials) {
+            dial.setReading(readings.get(dial.getMetric().pid.name), stale);
+        }
+        for (Tile tile : tiles) {
+            tile.show(readings.get(tile.metric.pid.name), stale);
         }
     }
 
-    private void renderResult() {
-        ObdResult result = obd.getResult();
-        String filter = filterInput.getText().toString().trim().toLowerCase(Locale.US);
-        StringBuilder text = new StringBuilder();
-        String group = null;
-        int shown = 0;
-        for (Reading reading : result.readings) {
-            if (!filter.isEmpty() && !reading.matches(filter)) {
+    private void build(List<Metric> selected, Set<Integer> supported) {
+        content.removeAllViews();
+        dials.clear();
+        tiles.clear();
+        List<Metric> shown = Metrics.available(selected, supported);
+        LayoutInflater inflater = getLayoutInflater();
+        LinearLayout dialRow = null;
+        for (Metric metric : shown) {
+            if (metric.style != Metric.Style.DIAL) {
                 continue;
             }
-            if (!reading.group.equals(group)) {
-                group = reading.group;
-                if (text.length() > 0) {
-                    text.append('\n');
-                }
-                text.append("\u2014 ").append(group).append(" \u2014\n");
+            if (dialRow == null) {
+                dialRow = row(MIN_COLUMNS);
+                dialRow.setGravity(Gravity.CENTER_HORIZONTAL);
+                content.addView(dialRow);
             }
-            text.append(reading.line()).append('\n');
-            shown++;
+            DialView dial = new DialView(this);
+            dial.setMetric(metric);
+            dialRow.addView(dial, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            dials.add(dial);
         }
-        if (shown == 0) {
-            text.append(getString(result.readings.isEmpty() ? R.string.no_results : R.string.no_match));
-        }
-        resultTitleView.setText(result.note == null ? result.title : result.title + ", " + result.note);
-        resultView.setText(text);
-    }
-
-    private void export() {
-        String csv = obd.exportCsv();
-        if (csv == null) {
-            Toast.makeText(this, R.string.nothing_to_export, Toast.LENGTH_LONG).show();
-            return;
-        }
-        String name = "aaobdii_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".csv";
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("text/csv");
-            intent.putExtra(Intent.EXTRA_TITLE, name);
-            try {
-                startActivityForResult(intent, REQUEST_EXPORT);
-                return;
-            } catch (ActivityNotFoundException ignored) {
+        int columns = Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS,
+                getResources().getConfiguration().screenWidthDp / TILE_WIDTH_DP));
+        Metric.Group group = null;
+        LinearLayout tileRow = null;
+        for (Metric metric : shown) {
+            if (metric.style == Metric.Style.DIAL) {
+                continue;
             }
-        }
-        Intent share = new Intent(Intent.ACTION_SEND);
-        share.setType("text/plain");
-        share.putExtra(Intent.EXTRA_SUBJECT, name);
-        share.putExtra(Intent.EXTRA_TEXT, csv.length() > MAX_SHARE_CHARS ? csv.substring(0, MAX_SHARE_CHARS) : csv);
-        open(Intent.createChooser(share, getString(R.string.export)));
-    }
-
-    private void writeCsv(Uri uri) {
-        String csv = obd.exportCsv();
-        if (csv == null) {
-            return;
-        }
-        OutputStream out = null;
-        try {
-            out = getContentResolver().openOutputStream(uri);
-            if (out == null) {
-                throw new IOException("the file could not be opened");
+            if (metric.group != group) {
+                group = metric.group;
+                pad(tileRow, columns);
+                TextView header = (TextView) inflater.inflate(R.layout.item_group, content, false);
+                header.setText(group.title);
+                content.addView(header);
+                tileRow = null;
             }
-            out.write(csv.getBytes("UTF-8"));
-            Toast.makeText(this, getString(R.string.export_done, obd.getExportRowCount()), Toast.LENGTH_LONG).show();
-        } catch (IOException | SecurityException e) {
-            showError(getString(R.string.error_export, e.getMessage()), false);
-        } finally {
-            if (out != null) {
-                try {
-                    out.close();
-                } catch (IOException ignored) {
+            if (tileRow == null || tileRow.getChildCount() == columns) {
+                tileRow = row(columns);
+                content.addView(tileRow);
+            }
+            View view = inflater.inflate(R.layout.item_tile, tileRow, false);
+            tiles.add(new Tile(metric, view));
+            tileRow.addView(view);
+        }
+        pad(tileRow, columns);
+        if (shown.isEmpty()) {
+            note(getString(R.string.dashboard_none_supported));
+        } else if (shown.size() < selected.size()) {
+            List<String> names = new ArrayList<>();
+            for (Metric metric : selected) {
+                if (!shown.contains(metric)) {
+                    names.add(metric.pid.name);
                 }
             }
+            note(getString(R.string.dashboard_missing, TextUtils.join(", ", names)));
         }
     }
 
-    private void showError(String text, boolean offerSettings) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                .setTitle(R.string.error)
-                .setMessage(text)
-                .setPositiveButton(android.R.string.ok, null);
-        if (offerSettings) {
-            builder.setNeutralButton(R.string.app_settings, (dialog, which) -> openAppSettings());
-        }
-        builder.show();
+    private LinearLayout row(int columns) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBaselineAligned(false);
+        row.setWeightSum(columns);
+        return row;
     }
 
-    private void openAppSettings() {
-        open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
-    }
-
-    private void openBluetoothSettings() {
-        open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
-    }
-
-    private void open(Intent intent) {
-        try {
-            startActivity(intent);
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, R.string.error_open, Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private void applyWindowInsets() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+    private void pad(LinearLayout row, int columns) {
+        if (row == null) {
             return;
         }
-        findViewById(R.id.root).setOnApplyWindowInsetsListener((view, insets) -> {
-            Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return insets;
-        });
+        while (row.getChildCount() < columns) {
+            LinearLayout.LayoutParams tile = (LinearLayout.LayoutParams) row.getChildAt(0).getLayoutParams();
+            row.addView(new Space(this), new LinearLayout.LayoutParams(tile));
+        }
+    }
+
+    private void note(String text) {
+        View view = getLayoutInflater().inflate(R.layout.item_note, content, false);
+        ((TextView) view.findViewById(R.id.note_text)).setText(text);
+        view.findViewById(R.id.note_action).setOnClickListener(
+                button -> startActivity(new Intent(this, ChooseDataActivity.class)));
+        content.addView(view);
     }
 }

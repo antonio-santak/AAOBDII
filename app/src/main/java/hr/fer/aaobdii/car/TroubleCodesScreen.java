@@ -103,7 +103,7 @@ public final class TroubleCodesScreen extends Screen implements ObdManager.Liste
         boolean anyCode = false;
         for (Reading reading : codes.readings) {
             if (Pids.STATUS.equals(reading.group)) {
-                // Mode 01 PID 01: "MIL on, 2 stored DTC"
+                // Mode 01 PID 01: "lampica kvara upaljena, pohranjenih kodova: 2"
                 list.addItem(new Row.Builder()
                         .setTitle(context.getString(R.string.car_mil_status))
                         .addText(reading.value)
@@ -126,11 +126,11 @@ public final class TroubleCodesScreen extends Screen implements ObdManager.Liste
 
     private String groupLabel(String group) {
         switch (group) {
-            case "Stored":
+            case "Pohranjeni":
                 return getCarContext().getString(R.string.car_code_stored);
-            case "Pending":
+            case "Na čekanju":
                 return getCarContext().getString(R.string.car_code_pending);
-            case "Permanent":
+            case "Trajni":
                 return getCarContext().getString(R.string.car_code_permanent);
             default:
                 return group;

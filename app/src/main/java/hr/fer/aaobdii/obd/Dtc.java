@@ -22,7 +22,7 @@ public final class Dtc {
         if (text != null) {
             return text;
         }
-        return code.charAt(1) == '1' ? "manufacturer specific code, see the service manual" : "no description available";
+        return code.charAt(1) == '1' ? "kod specifičan za proizvođača, pogledajte servisni priručnik" : "opis nije dostupan";
     }
 
     public static String code(int value) {

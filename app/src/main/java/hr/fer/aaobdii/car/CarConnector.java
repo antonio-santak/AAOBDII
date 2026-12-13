@@ -43,6 +43,7 @@ final class CarConnector {
         if (device == null) {
             return Outcome.NO_ADAPTER;
         }
+        obd.setProtocol(ObdPreferences.protocol(context));
         obd.connect(new BluetoothTransport(device, BluetoothHelper.name(device)));
         return Outcome.STARTED;
     }

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <Toolbar
+        android:id="@+id/toolbar"
+        style="@style/Toolbar" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="16dp">
+
+            <TextView
+                style="@style/Header"
+                android:text="@string/settings_display" />
+
+            <LinearLayout
+                android:id="@+id/setting_data"
+                style="@style/SettingRow">
+
+                <TextView
+                    style="@style/SettingTitle"
+                    android:text="@string/displayed_data" />
+
+                <TextView
+                    android:id="@+id/data_summary"
+                    style="@style/SettingSummary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/setting_interval"
+                style="@style/SettingRow">
+
+                <TextView
+                    style="@style/SettingTitle"
+                    android:text="@string/update_interval" />
+
+                <TextView
+                    android:id="@+id/interval_summary"
+                    style="@style/SettingSummary" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Header"
+                android:text="@string/settings_connection" />
+
+            <LinearLayout
+                android:id="@+id/setting_adapter"
+                style="@style/SettingRow">
+
+                <TextView
+                    style="@style/SettingTitle"
+                    android:text="@string/adapter" />
+
+                <TextView
+                    android:id="@+id/adapter_summary"
+                    style="@style/SettingSummary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/setting_protocol"
+                style="@style/SettingRow">
+
+                <TextView
+                    style="@style/SettingTitle"
+                    android:text="@string/protocol" />
+
+                <TextView
+                    android:id="@+id/protocol_summary"
+                    style="@style/SettingSummary" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Header"
+                android:text="@string/settings_advanced" />
+
+            <LinearLayout
+                android:id="@+id/setting_tools"
+                style="@style/SettingRow">
+
+                <TextView
+                    style="@style/SettingTitle"
+                    android:text="@string/tools" />
+
+                <TextView
+                    style="@style/SettingSummary"
+                    android:text="@string/tools_summary" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

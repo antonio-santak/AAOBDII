@@ -68,7 +68,7 @@ public final class ObdManager {
     private volatile ObdTransport transport;
     private volatile Elm327 elm;
     private volatile State state = State.DISCONNECTED;
-    private volatile String message = "not connected";
+    private volatile String message = "nije spojeno";
     private volatile boolean error;
     private volatile String deviceName = "";
     private volatile AdapterInfo adapterInfo;
@@ -79,7 +79,7 @@ public final class ObdManager {
     private volatile long liveInterval = DEFAULT_INTERVAL_MS;
     private volatile List<Integer> livePids = new ArrayList<>();
     private volatile int liveFailures;
-    private volatile ObdResult result = new ObdResult("Results", null, new ArrayList<Reading>());
+    private volatile ObdResult result = new ObdResult("Rezultati", null, new ArrayList<Reading>());
     private volatile ObdResult liveResult;
     private volatile ObdResult troubleResult;
     private boolean dtcLoaded;
@@ -170,7 +170,7 @@ public final class ObdManager {
         shutdown();
         transport = newTransport;
         deviceName = newTransport.getName();
-        update(State.CONNECTING, "opening the Bluetooth link to " + deviceName + "\u2026", false);
+        update(State.CONNECTING, "otvaranje Bluetooth veze s uređajem " + deviceName + "\u2026", false);
         worker.post(() -> open(newTransport));
     }
 
@@ -178,7 +178,7 @@ public final class ObdManager {
         boolean active = state != State.DISCONNECTED;
         shutdown();
         if (active) {
-            update(State.DISCONNECTED, "disconnected", false);
+            update(State.DISCONNECTED, "veza je prekinuta", false);
         }
     }
 
@@ -188,7 +188,7 @@ public final class ObdManager {
         }
         protocol = newProtocol;
         if (elm != null) {
-            post("switching protocol\u2026", e -> {
+            post("promjena protokola\u2026", e -> {
                 e.selectProtocol(newProtocol);
                 detect(e);
             });
@@ -196,49 +196,49 @@ public final class ObdManager {
     }
 
     public void requestAdapterInfo() {
-        post("reading adapter information\u2026", e -> {
+        post("čitanje podataka o adapteru\u2026", e -> {
             List<Reading> rows = new ArrayList<>();
-            add(rows, "Adapter", "Bluetooth device", deviceName);
-            add(rows, "Adapter", "Identity", e.info("ATI"));
-            add(rows, "Adapter", "Description", e.info("AT@1"));
+            add(rows, "Adapter", "Bluetooth uređaj", deviceName);
+            add(rows, "Adapter", "Identifikacija", e.info("ATI"));
+            add(rows, "Adapter", "Opis", e.info("AT@1"));
             String chip = e.info("STI");
             if (!chip.isEmpty()) {
-                add(rows, "Adapter", "STN chip", chip);
+                add(rows, "Adapter", "STN čip", chip);
             }
-            add(rows, "Adapter", "Battery voltage", e.info("ATRV"));
-            add(rows, "Adapter", "Protocol", e.protocolName());
-            add(rows, "Adapter", "Protocol number", e.info("ATDPN"));
-            publish("Adapter information", null, rows);
+            add(rows, "Adapter", "Napon akumulatora", e.info("ATRV"));
+            add(rows, "Adapter", "Protokol", e.protocolName());
+            add(rows, "Adapter", "Broj protokola", e.info("ATDPN"));
+            publish("Podaci o adapteru", null, rows);
         });
     }
 
     public void requestVehicleInfo() {
-        post("reading vehicle information\u2026", e -> {
+        post("čitanje podataka o vozilu\u2026", e -> {
             if (!ensureVehicle(e)) {
                 return;
             }
             List<Reading> rows = new ArrayList<>();
-            add(rows, "Vehicle", "Protocol", protocolName);
+            add(rows, "Vozilo", "Protokol", protocolName);
             ElmResponse vin = e.request("0902", Elm327.REQUEST_TIMEOUT_MS);
-            add(rows, "Vehicle", "VIN", orProblem(vin.ascii(0x49, 0x02, 0), vin));
+            add(rows, "Vozilo", "VIN", orProblem(vin.ascii(0x49, 0x02, 0), vin));
             ElmResponse calibration = e.request("0904", Elm327.REQUEST_TIMEOUT_MS);
-            add(rows, "Vehicle", "Calibration ID", orProblem(calibration.ascii(0x49, 0x04, 16), calibration));
+            add(rows, "Vozilo", "Kalibracijski ID", orProblem(calibration.ascii(0x49, 0x04, 16), calibration));
             ElmResponse ecu = e.request("090A", Elm327.REQUEST_TIMEOUT_MS);
-            add(rows, "Vehicle", "ECU name", orProblem(ecu.ascii(0x49, 0x0A, 0), ecu));
+            add(rows, "Vozilo", "Naziv ECU-a", orProblem(ecu.ascii(0x49, 0x0A, 0), ecu));
             for (int id : new int[] {0x1C, 0x51, 0xA6}) {
                 if (supported.contains(id)) {
-                    Reading reading = read(e, Pids.get(id), "Vehicle");
+                    Reading reading = read(e, Pids.get(id), "Vozilo");
                     if (reading != null) {
                         rows.add(reading);
                     }
                 }
             }
-            publish("Vehicle information", null, rows);
+            publish("Podaci o vozilu", null, rows);
         });
     }
 
     public void requestSupportedPids() {
-        post("reading supported PIDs\u2026", e -> {
+        post("čitanje podržanih PID-ova\u2026", e -> {
             if (!ensureVehicle(e)) {
                 return;
             }
@@ -250,16 +250,16 @@ public final class ObdManager {
             }
             for (int id : supported) {
                 if (Pids.get(id) == null && id % 0x20 != 0) {
-                    rows.add(new Reading("Not decoded by this app", String.format(Locale.US, "01%02X", id),
-                            "supported by the vehicle", ""));
+                    rows.add(new Reading("Aplikacija ne dekodira", String.format(Locale.US, "01%02X", id),
+                            "vozilo podržava", ""));
                 }
             }
-            publish("Supported PIDs", supported.size() + " reported by the vehicle", rows);
+            publish("Podržani PID-ovi", "vozilo prijavljuje " + supported.size(), rows);
         });
     }
 
     public void requestAllData() {
-        post("reading all supported values\u2026", e -> {
+        post("čitanje svih podržanih vrijednosti\u2026", e -> {
             if (!ensureVehicle(e)) {
                 return;
             }
@@ -275,12 +275,12 @@ public final class ObdManager {
                     }
                 }
             }
-            publish("Vehicle data", rows.size() + " values", rows);
+            publish("Očitani podaci", "vrijednosti: " + rows.size(), rows);
         });
     }
 
     public void requestTroubleCodes() {
-        post("reading trouble codes\u2026", e -> {
+        post("čitanje kodova grešaka\u2026", e -> {
             if (!ensureVehicle(e)) {
                 return;
             }
@@ -290,10 +290,10 @@ public final class ObdManager {
             if (status != null) {
                 rows.add(status);
             }
-            int count = readCodes(e, "03", 0x43, "Stored", rows);
-            count += readCodes(e, "07", 0x47, "Pending", rows);
-            count += readCodes(e, "0A", 0x4A, "Permanent", rows);
-            troubleResult = new ObdResult("Trouble codes", count == 0 ? "no trouble codes reported" : count + " codes", rows);
+            int count = readCodes(e, "03", 0x43, "Pohranjeni", rows);
+            count += readCodes(e, "07", 0x47, "Na čekanju", rows);
+            count += readCodes(e, "0A", 0x4A, "Trajni", rows);
+            troubleResult = new ObdResult("Kodovi grešaka", count == 0 ? "nema prijavljenih kodova grešaka" : "kodova: " + count, rows);
             publish(troubleResult.title, troubleResult.note, rows);
         });
     }
@@ -301,28 +301,28 @@ public final class ObdManager {
     public void requestRaw(String input) {
         final String command = input.replace(" ", "").toUpperCase(Locale.US);
         if (!isReadOnly(command)) {
-            update(state, "\"" + command + "\" blocked: only read requests are allowed "
-                    + "(OBD modes 01, 02, 03, 05, 06, 07, 09, 0A and ATI, AT@1, AT@2, ATRV, ATDP, ATDPN, ATCS, STI, STDI)", true);
+            update(state, "\"" + command + "\" je blokiran: dopušteni su samo zahtjevi za čitanje "
+                    + "(OBD načini 01, 02, 03, 05, 06, 07, 09, 0A te ATI, AT@1, AT@2, ATRV, ATDP, ATDPN, ATCS, STI, STDI)", true);
             return;
         }
-        post("sending " + command + "\u2026", e -> {
+        post("slanje " + command + "\u2026", e -> {
             boolean adapterCommand = command.startsWith("AT") || command.startsWith("ST");
             ElmResponse response = e.request(command,
                     adapterCommand ? Elm327.AT_TIMEOUT_MS : Elm327.SEARCH_TIMEOUT_MS);
             List<Reading> rows = new ArrayList<>();
-            rows.add(new Reading("Request", "Command", command, ""));
-            rows.add(new Reading("Request", "Status", response.summary(), ""));
+            rows.add(new Reading("Zahtjev", "Naredba", command, ""));
+            rows.add(new Reading("Zahtjev", "Stanje", response.summary(), ""));
             for (String line : response.lines) {
-                rows.add(new Reading("Raw answer", "", line, ""));
+                rows.add(new Reading("Neobrađeni odgovor", "", line, ""));
             }
             decodeRaw(command, response, rows);
-            publish("Request " + command, null, rows);
+            publish("Zahtjev " + command, null, rows);
         });
     }
 
     public void startLive(List<Integer> pids, long intervalMs) {
         if (elm == null) {
-            update(state, state == State.CONNECTING ? "still connecting, please wait" : "connect to an adapter first", true);
+            update(state, state == State.CONNECTING ? "spajanje je još u tijeku, pričekajte" : "najprije se spojite na adapter", true);
             return;
         }
         livePids = new ArrayList<>(pids);
@@ -331,7 +331,7 @@ public final class ObdManager {
         live = true;
         worker.removeCallbacks(liveTick);
         worker.post(liveTick);
-        update(state, "live data every " + liveInterval + " ms", false);
+        update(state, "podaci uživo svakih " + liveInterval + " ms", false);
     }
 
     public void stopLive() {
@@ -340,16 +340,16 @@ public final class ObdManager {
         }
         live = false;
         worker.removeCallbacks(liveTick);
-        update(state, "live data stopped", false);
+        update(state, "podaci uživo zaustavljeni", false);
     }
 
     public void showLog() {
         stopLive();
         List<Reading> rows = new ArrayList<>();
         for (String line : traffic.lines()) {
-            rows.add(new Reading("Communication log", "", line, ""));
+            rows.add(new Reading("Zapis komunikacije", "", line, ""));
         }
-        result = new ObdResult("Communication log", rows.size() + " lines", rows);
+        result = new ObdResult("Zapis komunikacije", "redaka: " + rows.size(), rows);
         changed();
     }
 
@@ -358,7 +358,7 @@ public final class ObdManager {
             if (exportRows.isEmpty()) {
                 return null;
             }
-            StringBuilder csv = new StringBuilder("time,source,group,name,value,unit\n");
+            StringBuilder csv = new StringBuilder("vrijeme,izvor,grupa,naziv,vrijednost,jedinica\n");
             for (String row : exportRows) {
                 csv.append(row).append('\n');
             }
@@ -385,7 +385,7 @@ public final class ObdManager {
             }
             Elm327 e = new Elm327(current.getInputStream(), current.getOutputStream(), traffic);
             elm = e;
-            update(State.INITIALIZING, "Bluetooth connected, identifying the adapter\u2026", false);
+            update(State.INITIALIZING, "Bluetooth je spojen, prepoznavanje adaptera\u2026", false);
             AdapterInfo info = e.initialize(protocol);
             if (elm != e) {
                 return;
@@ -395,19 +395,19 @@ public final class ObdManager {
         } catch (IOException ex) {
             if (transport == current) {
                 fail(elm == null
-                        ? "could not connect to " + current.getName() + ": " + ex.getMessage()
-                        + ". Check that the adapter is plugged in, powered and not used by another phone or app."
-                        : "adapter error: " + ex.getMessage());
+                        ? "spajanje na " + current.getName() + " nije uspjelo: " + ex.getMessage()
+                        + ". Provjerite je li adapter priključen, ima li napajanje i ne koristi li ga drugi mobitel ili aplikacija."
+                        : "greška adaptera: " + ex.getMessage());
             }
         } catch (RuntimeException ex) {
             if (transport == current) {
-                fail("connection error: " + ex);
+                fail("greška veze: " + ex);
             }
         }
     }
 
     private boolean detect(Elm327 e) throws IOException {
-        update(State.DETECTING, "adapter ready, searching for the vehicle (ignition must be on)\u2026", false);
+        update(State.DETECTING, "adapter je spreman, traženje vozila (kontakt mora biti uključen)\u2026", false);
         ElmResponse response = e.request("0100", Elm327.SEARCH_TIMEOUT_MS);
         if (elm != e) {
             return false;
@@ -415,12 +415,12 @@ public final class ObdManager {
         if (response.payload(0x41, 0x00) == null) {
             protocolName = "";
             supported = Collections.emptySet();
-            update(State.NO_VEHICLE, "vehicle not responding: " + response.problem(), true);
+            update(State.NO_VEHICLE, "vozilo ne odgovara: " + response.problem(), true);
             return false;
         }
         protocolName = e.protocolName();
         supported = readSupported(e, response);
-        update(State.READY, "vehicle connected, " + readableCount() + " readable values", false);
+        update(State.READY, "vozilo je spojeno, čitljivih vrijednosti: " + readableCount(), false);
         return true;
     }
 
@@ -478,7 +478,7 @@ public final class ObdManager {
             List<Pid> pids = liveSelection();
             if (pids.isEmpty()) {
                 live = false;
-                update(state, "none of the selected live PIDs is supported by this vehicle, choose others with Live PIDs", true);
+                update(state, "vozilo ne podržava nijednu odabranu vrijednost, odaberite druge u Prikazanim podacima", true);
                 return;
             }
             List<Reading> rows = new ArrayList<>();
@@ -495,13 +495,13 @@ public final class ObdManager {
                 liveFailures++;
                 if (liveFailures >= LIVE_FAILURE_LIMIT) {
                     live = false;
-                    update(State.NO_VEHICLE, "live data stopped: the vehicle stopped answering", true);
+                    update(State.NO_VEHICLE, "podaci uživo zaustavljeni: vozilo je prestalo odgovarati", true);
                     return;
                 }
             } else {
                 liveFailures = 0;
                 long took = SystemClock.elapsedRealtime() - start;
-                liveResult = new ObdResult("Live data", "updated " + clock() + ", cycle " + took + " ms", rows);
+                liveResult = new ObdResult("Podaci uživo", "ažurirano " + clock() + ", ciklus " + took + " ms", rows);
                 publish(liveResult.title, liveResult.note, rows);
             }
             if (live) {
@@ -510,12 +510,12 @@ public final class ObdManager {
             }
         } catch (IOException ex) {
             if (elm == e) {
-                fail("connection lost: " + ex.getMessage());
+                fail("veza je izgubljena: " + ex.getMessage());
             }
         } catch (RuntimeException ex) {
             if (elm == e) {
                 live = false;
-                update(state, "unexpected answer: " + ex, true);
+                update(state, "neočekivan odgovor: " + ex, true);
             }
         }
     }
@@ -554,18 +554,18 @@ public final class ObdManager {
             Pid pid = Pids.get(Integer.parseInt(command.substring(2), 16));
             int[] data = pid == null ? null : response.payload(0x41, pid.id);
             if (data != null && data.length >= pid.bytes) {
-                rows.add(new Reading("Decoded", pid.name, pid.format(data), pid.unit));
+                rows.add(new Reading("Dekodirano", pid.name, pid.format(data), pid.unit));
             }
         } else if (command.length() == 4 && command.startsWith("09")) {
             String text = response.ascii(0x49, Integer.parseInt(command.substring(2), 16), 0);
             if (!text.isEmpty()) {
-                rows.add(new Reading("Decoded", "Text", text, ""));
+                rows.add(new Reading("Dekodirano", "Tekst", text, ""));
             }
         } else if (command.equals("03") || command.equals("07") || command.equals("0A")) {
             loadDtcDescriptions();
             int service = Integer.parseInt(command, 16) + 0x40;
             for (String code : Dtc.parse(response, service)) {
-                rows.add(new Reading("Decoded", code, dtc.describe(code), ""));
+                rows.add(new Reading("Dekodirano", code, dtc.describe(code), ""));
             }
         }
     }
@@ -580,7 +580,7 @@ public final class ObdManager {
             in = assets.open(DTC_FILE);
             dtc.load(in);
         } catch (IOException ex) {
-            traffic.add("# trouble code descriptions not available: " + ex.getMessage());
+            traffic.add("# opisi kodova grešaka nisu dostupni: " + ex.getMessage());
         } finally {
             closeQuietly(in);
         }
@@ -589,7 +589,7 @@ public final class ObdManager {
     private void post(final String busy, final Task task) {
         final Elm327 current = elm;
         if (current == null) {
-            update(state, state == State.CONNECTING ? "still connecting, please wait" : "connect to an adapter first", true);
+            update(state, state == State.CONNECTING ? "spajanje je još u tijeku, pričekajte" : "najprije se spojite na adapter", true);
             return;
         }
         stopLive();
@@ -602,11 +602,11 @@ public final class ObdManager {
                 task.run(current);
             } catch (IOException ex) {
                 if (elm == current) {
-                    fail("connection lost: " + ex.getMessage());
+                    fail("veza je izgubljena: " + ex.getMessage());
                 }
             } catch (RuntimeException ex) {
                 if (elm == current) {
-                    update(state, "unexpected answer: " + ex, true);
+                    update(state, "neočekivan odgovor: " + ex, true);
                 }
             }
         });
@@ -618,7 +618,7 @@ public final class ObdManager {
         if (live) {
             changed();
         } else {
-            update(state, title + " received", false);
+            update(state, title + ": primljeno", false);
         }
     }
 
@@ -678,11 +678,11 @@ public final class ObdManager {
     }
 
     private static void add(List<Reading> rows, String group, String name, String value) {
-        rows.add(new Reading(group, name, value.isEmpty() ? "not reported" : value, ""));
+        rows.add(new Reading(group, name, value.isEmpty() ? "nije prijavljeno" : value, ""));
     }
 
     private static String orProblem(String value, ElmResponse response) {
-        return value.isEmpty() ? "not available (" + response.problem() + ")" : value;
+        return value.isEmpty() ? "nije dostupno (" + response.problem() + ")" : value;
     }
 
     private static String clock() {
